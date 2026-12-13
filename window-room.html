@@ -294,7 +294,7 @@ canvas.addEventListener('pointercancel',()=>held=null);
 function frame(){
   const gain=+$('gain').value;
   let x=drag.x, y=drag.y;
-  if(now){ const t=tiltAngles(); x-=t.x*gain; y-=t.y*gain;   // flip these signs to reverse the tilt direction }
+  if(now){ const t=tiltAngles(); x-=t.x*gain; y-=t.y*gain; }   // flip these signs to reverse the tilt direction
   const clamp=v=>Math.max(-.9,Math.min(.9,v));
   target={x:clamp(x), y:clamp(y)};
   cur.x+=(target.x-cur.x)*.25; cur.y+=(target.y-cur.y)*.25;   // smooth sensor jitter
