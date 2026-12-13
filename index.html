@@ -4,12 +4,143 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#080d18">
-<title>Inside the Screen — Tilt Room</title>
+<title>Inside the Screen — True Perspective</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d18;color:#eaf6ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}body{display:grid;place-items:center}.stage{position:relative;width:100vw;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#1b2c46,#080d18 75%);perspective:850px}.stars{position:absolute;inset:0;opacity:.35;background-image:radial-gradient(#bdeaff 1px,transparent 1.5px);background-size:71px 83px}.hud{position:absolute;z-index:5;top:22px;left:18px;right:18px;display:flex;justify-content:space-between;font-size:11px;letter-spacing:.14em;color:#a8c5dc}.viewport{position:absolute;inset:12% 7% 15%;display:grid;place-items:center;perspective:850px}.room{position:relative;width:76%;height:62%;transform-style:preserve-3d;transform:rotateX(-10deg);transition:transform 70ms linear}.wall{position:absolute;border:1px solid #70cbe988;box-shadow:inset 0 0 35px #4daddc22}.back{inset:0;transform:translateZ(-120px);background:linear-gradient(145deg,#20425fbb,#0d1b30)}.front{inset:0;transform:translateZ(120px);background:#0a14251a;border-style:dashed}.left,.right{width:240px;height:100%;top:0;background:linear-gradient(90deg,#122b43,#254c66aa)}.left{left:0;transform-origin:left;transform:rotateY(90deg)}.right{right:0;transform-origin:right;transform:rotateY(-90deg)}.floor,.ceiling{width:100%;height:240px;left:0}.floor{bottom:0;transform-origin:bottom;transform:rotateX(90deg);background:repeating-linear-gradient(90deg,transparent 0 39px,#7bdcff22 40px),repeating-linear-gradient(0deg,#163349 0 39px,#7bdcff33 40px)}.ceiling{top:0;transform-origin:top;transform:rotateX(-90deg);background:#142b42}.window{position:absolute;width:36%;height:36%;left:32%;top:20%;transform:translateZ(-118px);border:5px solid #263f59;background:linear-gradient(#263c68,#e18d83 70%,#f5c28d);box-shadow:0 0 30px #ffad8344}.window:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;background:#263f59}.window:before{content:"";position:absolute;top:50%;left:0;right:0;height:4px;background:#263f59}.lamp{position:absolute;width:40px;height:40px;border-radius:50%;left:50%;top:14%;transform:translate(-50%,-50%) translateZ(-55px);background:#fff2c4;box-shadow:0 0 55px 22px #ffd08233}.rug{position:absolute;width:48%;height:30%;left:26%;top:63%;transform:rotateX(90deg);border-radius:50%;background:#69476f99;border:1px solid #d5a7dc77}.cube{position:absolute;width:56px;height:56px;left:50%;top:58%;transform:translate(-50%,-50%) translateZ(12px);background:#5db1cfbb;border:1px solid #b5efff;box-shadow:inset 0 0 15px #fff3}.controls{position:absolute;z-index:8;bottom:calc(env(safe-area-inset-bottom) + 22px);left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 18px}button{border:1px solid #7bdcff88;color:#eaf8ff;background:#142e44;padding:13px 22px;border-radius:999px;font-weight:650}.hint{font-size:11px;text-align:center;color:#9bb6ca;max-width:340px}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d18;color:#eaf6ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}#scene{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}.hud{position:fixed;z-index:2;top:env(safe-area-inset-top,0px);left:0;right:0;padding:20px 18px 0;display:flex;justify-content:space-between;align-items:center;pointer-events:none;text-shadow:0 2px 10px #000}.brand{font-size:11px;letter-spacing:.2em;color:#b9d5e8}.status{font-size:11px;color:#a7c1d4}.controls{position:fixed;z-index:3;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:9px;padding:0 16px;pointer-events:none}.controls>*{pointer-events:auto}button{border:1px solid #7bdcff88;color:#eaf8ff;background:#142e44ed;padding:13px 22px;border-radius:999px;font-weight:650;box-shadow:0 8px 30px #0006}button:active{transform:scale(.98)}.hint{font-size:11px;text-align:center;color:#b3c8d8;text-shadow:0 2px 10px #000;max-width:360px;line-height:1.45}.subtle{opacity:.8}
 </style>
 </head>
-<body><main class="stage"><div class="stars"></div><div class="hud"><span>INSIDE THE SCREEN</span><span id="status">MOTION: NOT ENABLED</span></div><section class="viewport"><div class="room" id="room"><div class="wall back"></div><div class="wall front"></div><div class="wall left"></div><div class="wall right"></div><div class="wall floor"></div><div class="wall ceiling"></div><div class="window"></div><div class="lamp"></div><div class="rug"></div><div class="cube"></div></div></section><div class="controls"><button id="enable">Enable motion view</button><div class="hint" id="hint">Tilt your phone gently to look around inside the room.</div></div></main>
-<script>
-(()=>{const room=document.getElementById('room'),status=document.getElementById('status'),hint=document.getElementById('hint'),button=document.getElementById('enable');let b0=null,g0=null,sx=0,sy=0,active=false,got=false;const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));function orient(e){if(!active||e.beta===null||e.gamma===null)return;got=true;if(b0===null){b0=e.beta;g0=e.gamma}const tx=clamp((e.beta-b0)*.85,-28,28),ty=clamp((e.gamma-g0)*.95,-32,32);sx+=(tx-sx)*.18;sy+=(ty-sy)*.18;room.style.transform='rotateX('+(-10-sx)+'deg) rotateY('+(-sy)+'deg)';status.textContent='MOTION: RECEIVING DATA';hint.textContent='Gyroscope connected. Tilt gently to look around.'}async function enable(){status.textContent='CHECKING PERMISSION…';hint.textContent='Requesting device orientation access…';try{if(!window.isSecureContext)throw new Error('Not a secure HTTPS page. Open the GitHub Pages website, not a downloaded file.');if(!('DeviceOrientationEvent'in window))throw new Error('Device orientation API is unavailable in this browser.');if(typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw new Error('Browser permission returned: '+p)}active=true;got=false;b0=g0=null;window.addEventListener('deviceorientation',orient,true);window.addEventListener('deviceorientationabsolute',orient,true);status.textContent='WAITING FOR SENSOR…';hint.textContent='Permission granted. Move your phone gently.';setTimeout(()=>{if(active&&!got){status.textContent='NO SENSOR DATA';hint.textContent='Permission succeeded, but no orientation events arrived. Check Android sensor and Chrome settings.'}},3500)}catch(e){status.textContent='ERROR';hint.textContent=e.message}}button.addEventListener('click',enable);let down=false;window.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')down=true});window.addEventListener('pointerup',()=>down=false);window.addEventListener('pointermove',e=>{if(active&&got)return;if(!down)return;const r=document.querySelector('.stage').getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;room.style.transform='rotateX('+(-10+y*35)+'deg) rotateY('+(-x*45)+'deg)'})})();
-</script></body></html>
+<body>
+<div id="scene"></div>
+<div class="hud"><div class="brand">INSIDE THE SCREEN</div><div class="status" id="status">3D VIEW: READY</div></div>
+<div class="controls"><button id="enable">Enable motion view</button><div class="hint" id="hint">A real 3D room with a movable viewpoint. Tilt gently to look around.</div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const mount=document.getElementById('scene');
+const status=document.getElementById('status');
+const hint=document.getElementById('hint');
+const button=document.getElementById('enable');
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x080d18);
+scene.fog=new THREE.Fog(0x080d18,8,19);
+
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,0.05,60);
+const HOME={x:0,y:1.58,z:5.35};
+const TARGET=new THREE.Vector3(0,1.45,-1.1);
+camera.position.set(HOME.x,HOME.y,HOME.z);
+camera.lookAt(TARGET);
+
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+mount.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x9ccfff,0x172033,1.35));
+const key=new THREE.DirectionalLight(0xffd8aa,2.1);
+key.position.set(-2.5,5,3);
+key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);
+scene.add(key);
+const windowGlow=new THREE.PointLight(0xffa88a,18,8,2);
+windowGlow.position.set(0,2.1,-3.25);
+scene.add(windowGlow);
+
+const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const wall=mat(0x203b55),side=mat(0x172c43),floorMat=mat(0x26394a),ceilingMat=mat(0x14283d),trim=mat(0x38536a),dark=mat(0x172338),gold=mat(0xffdca0,.45),glass=new THREE.MeshStandardMaterial({color:0xf0a28b,emissive:0x9d514c,emissiveIntensity:.42,roughness:.3});
+function addBox(w,h,d,material,x,y,z,cast=true,receive=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=receive;scene.add(m);return m}
+
+// Interior shell: the front is deliberately open, like looking through a window.
+addBox(4.6,.14,6.2,floorMat,0,-.08,-1.0,false,true);
+addBox(4.6,.12,6.2,ceilingMat,0,3.15,-1.0,false,true);
+addBox(.14,3.2,6.2,side,-2.3,1.52,-1.0,false,true);
+addBox(.14,3.2,6.2,side,2.3,1.52,-1.0,false,true);
+addBox(4.6,3.2,.14,wall,0,1.52,-4.1,false,true);
+
+// Back-wall window, with frame, glowing panes and mullions.
+addBox(1.72,1.48,.10,dark,0,2.03,-3.99,false,false);
+const pane=new THREE.Mesh(new THREE.PlaneGeometry(1.48,1.24),glass);pane.position.set(0,2.03,-3.925);scene.add(pane);
+addBox(.055,1.25,.06,trim,0,2.03,-3.88,false,false);
+addBox(1.48,.055,.06,trim,0,2.03,-3.88,false,false);
+for(const x of [-.83,.83])addBox(.08,1.55,.12,trim,x,2.03,-3.9,false,false);
+for(const y of [1.29,2.77])addBox(1.74,.08,.12,trim,0,y,-3.9,false,false);
+
+// Warm ceiling pendant.
+const cord=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.42,8),dark);cord.position.set(0,2.9,-.8);scene.add(cord);
+const bulb=new THREE.Mesh(new THREE.SphereGeometry(.13,24,16),new THREE.MeshStandardMaterial({color:0xffe9b5,emissive:0xffc76b,emissiveIntensity:1.3}));bulb.position.set(0,2.66,-.8);scene.add(bulb);
+const lampLight=new THREE.PointLight(0xffd49a,24,5,2);lampLight.position.set(0,2.55,-.8);scene.add(lampLight);
+
+// Rug, table and a small solid cube give near-field parallax cues.
+const rug=new THREE.Mesh(new THREE.CircleGeometry(.92,64),mat(0x684b70));rug.rotation.x=-Math.PI/2;rug.position.set(0,.012,.35);rug.receiveShadow=true;scene.add(rug);
+const rugEdge=new THREE.Mesh(new THREE.RingGeometry(.9,.94,64),mat(0xb78db7));rugEdge.rotation.x=-Math.PI/2;rugEdge.position.set(0,.016,.35);scene.add(rugEdge);
+addBox(.82,.10,.62,mat(0x41677a),0,.48,-.05);
+const legMat=mat(0x294253);
+for(const x of [-.34,.34])for(const z of [-.28,.28])addBox(.055,.45,.055,legMat,x,.22,z-.05);
+const cubeMat=mat(0x75c8dc,.35,.12);
+const cube=new THREE.Mesh(new THREE.BoxGeometry(.48,.48,.48),cubeMat);cube.position.set(.8,.27,.7);cube.castShadow=true;scene.add(cube);
+const plantPot=addBox(.28,.32,.28,mat(0x9b6b55),-1.35,.16,-2.8);
+const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.65,8),mat(0x547b59));stem.position.set(-1.35,.62,-2.8);scene.add(stem);
+for(let i=0;i<5;i++){const leaf=new THREE.Mesh(new THREE.SphereGeometry(.18,12,8),mat(0x5c946b));leaf.scale.set(1.4,.55,.65);leaf.position.set(-1.35+Math.sin(i*1.25)*.25,.82+(i%2)*.12,-2.8+Math.cos(i*1.25)*.2);leaf.castShadow=true;scene.add(leaf)}
+
+// Subtle floorboard lines add scale and depth.
+const lineMat=new THREE.LineBasicMaterial({color:0x66869a,transparent:true,opacity:.18});
+for(let x=-2;x<=2.01;x+=.5){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,.006,2.0),new THREE.Vector3(x,.006,-4.0)]);scene.add(new THREE.Line(g,lineMat))}
+for(let z=-3.5;z<=1.51;z+=.5){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-2.25,.007,z),new THREE.Vector3(2.25,.007,z)]);scene.add(new THREE.Line(g,lineMat))}
+
+let active=false,received=false,baseBeta=null,baseGamma=null,targetX=0,targetY=0,viewX=0,viewY=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function onOrientation(e){
+ if(!active||e.beta===null||e.gamma===null)return;
+ received=true;
+ if(baseBeta===null){baseBeta=e.beta;baseGamma=e.gamma}
+ // Treat the device's tilt as a virtual sideways/up-down movement of the observer.
+ targetX=clamp((e.gamma-baseGamma)*.025,-.78,.78);
+ targetY=clamp((e.beta-baseBeta)*.022,-.48,.48);
+ status.textContent='3D VIEW: MOTION ACTIVE';
+ hint.textContent='Move your phone gently. The room stays still while your viewpoint shifts.';
+}
+async function enableMotion(){
+ status.textContent='CHECKING MOTION…';hint.textContent='Requesting device orientation access…';
+ try{
+  if(!isSecureContext)throw new Error('Open the published HTTPS GitHub Pages address, not a downloaded HTML file.');
+  if(!('DeviceOrientationEvent' in window))throw new Error('This browser does not expose the device orientation API.');
+  if(typeof DeviceOrientationEvent.requestPermission==='function'){
+   const permission=await DeviceOrientationEvent.requestPermission();
+   if(permission!=='granted')throw new Error('Motion permission was denied by the browser.');
+  }
+  active=true;received=false;baseBeta=baseGamma=null;targetX=targetY=0;
+  window.addEventListener('deviceorientation',onOrientation,true);
+  window.addEventListener('deviceorientationabsolute',onOrientation,true);
+  status.textContent='3D VIEW: WAITING FOR SENSOR';
+  hint.textContent='Permission granted. Tilt the phone gently to move your viewpoint.';
+  setTimeout(()=>{if(active&&!received){status.textContent='3D VIEW: NO SENSOR DATA';hint.textContent='Permission was granted, but no sensor readings arrived. Check Chrome motion-sensor permissions.'}},3500);
+ }catch(err){status.textContent='3D VIEW: ERROR';hint.textContent=err.message||String(err)}
+}
+button.addEventListener('click',enableMotion);
+
+// Mouse/touch drag remains available as a fallback and for desktop testing.
+let dragging=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointerup',()=>dragging=false);
+renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
+renderer.domElement.addEventListener('pointermove',e=>{if(!dragging|| (active&&received))return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;targetX=clamp(targetX-dx*.004,-.78,.78);targetY=clamp(targetY+dy*.003,-.48,.48)});
+
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight)}
+window.addEventListener('resize',resize);
+function animate(){
+ requestAnimationFrame(animate);
+ viewX+=(targetX-viewX)*.09;viewY+=(targetY-viewY)*.09;
+ camera.position.set(HOME.x+viewX,HOME.y+viewY,HOME.z);
+ camera.lookAt(TARGET);
+ cube.rotation.y+=.003;
+ renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
