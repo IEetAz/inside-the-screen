@@ -99,8 +99,8 @@ function onOrientation(e){
  received=true;
  if(baseBeta===null){baseBeta=e.beta;baseGamma=e.gamma}
  // Treat the device's tilt as a virtual sideways/up-down movement of the observer.
- targetX=clamp((e.gamma-baseGamma)*.025,-.78,.78);
- targetY=clamp((e.beta-baseBeta)*.022,-.48,.48);
+ targetX=clamp((e.gamma-baseGamma)*.060,-1.25,1.25);
+ targetY=clamp((e.beta-baseBeta)*.050,-.82,.82);
  status.textContent='3D VIEW: MOTION ACTIVE';
  hint.textContent='Move your phone gently. The room stays still while your viewpoint shifts.';
 }
@@ -128,13 +128,13 @@ let dragging=false,lastX=0,lastY=0;
 renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
 renderer.domElement.addEventListener('pointerup',()=>dragging=false);
 renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
-renderer.domElement.addEventListener('pointermove',e=>{if(!dragging|| (active&&received))return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;targetX=clamp(targetX-dx*.004,-.78,.78);targetY=clamp(targetY+dy*.003,-.48,.48)});
+renderer.domElement.addEventListener('pointermove',e=>{if(!dragging|| (active&&received))return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;targetX=clamp(targetX-dx*.008,-1.25,1.25);targetY=clamp(targetY+dy*.006,-.82,.82)});
 
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight)}
 window.addEventListener('resize',resize);
 function animate(){
  requestAnimationFrame(animate);
- viewX+=(targetX-viewX)*.09;viewY+=(targetY-viewY)*.09;
+ viewX+=(targetX-viewX)*.16;viewY+=(targetY-viewY)*.16;
  camera.position.set(HOME.x+viewX,HOME.y+viewY,HOME.z);
  camera.lookAt(TARGET);
  cube.rotation.y+=.003;
