@@ -87,6 +87,34 @@ const plantPot=addBox(.28,.32,.28,mat(0x9b6b55),-1.35,.16,-2.8);
 const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.65,8),mat(0x547b59));stem.position.set(-1.35,.62,-2.8);scene.add(stem);
 for(let i=0;i<5;i++){const leaf=new THREE.Mesh(new THREE.SphereGeometry(.18,12,8),mat(0x5c946b));leaf.scale.set(1.4,.55,.65);leaf.position.set(-1.35+Math.sin(i*1.25)*.25,.82+(i%2)*.12,-2.8+Math.cos(i*1.25)*.2);leaf.castShadow=true;scene.add(leaf)}
 
+// A richer, colourful lived-in interior: sofa, cushions, side table, books and decor.
+const velvet=mat(0x267f83), cushionA=mat(0xe6a45d), cushionB=mat(0xd87568), wood=mat(0x8a5737), ceramic=mat(0xf0d8b4,.28), teal=mat(0x37b8b0,.32,.08);
+// Sofa along the right side, with separate seat/back cushions and arms.
+addBox(1.35,.42,.62,velvet,1.35,.38,-1.65);
+addBox(1.35,.72,.22,velvet,1.35,.78,-1.93);
+addBox(.20,.56,.68,velvet,.66,.55,-1.65);
+addBox(.20,.56,.68,velvet,2.04,.55,-1.65);
+addBox(.48,.18,.08,cushionA,1.03,.72,-1.53);
+addBox(.48,.18,.08,cushionB,1.62,.72,-1.53);
+for(const x of [1.0,1.7]){const pillow=new THREE.Mesh(new THREE.BoxGeometry(.38,.34,.16),mat(x<1.2?0xf2c36b:0xe68d79));pillow.position.set(x,.91,-1.78);pillow.rotation.z=x<1.2?-.12:.12;pillow.castShadow=true;scene.add(pillow)}
+// Side table and a little stack of books.
+addBox(.48,.08,.44,wood,-1.35,.48,-.35);
+for(const x of [-1.53,-1.17])addBox(.045,.46,.045,dark,x,.23,-.35);
+addBox(.30,.055,.22,mat(0xd75f59),-1.35,.55,-.35);
+addBox(.26,.055,.20,mat(0x3c9c9a),-1.33,.61,-.35);
+addBox(.23,.055,.18,mat(0xe7b95e),-1.31,.67,-.35);
+// A ceramic mug on the coffee table.
+const mug=new THREE.Mesh(new THREE.CylinderGeometry(.075,.065,.13,20),ceramic);mug.position.set(.28,.61,-.05);mug.castShadow=true;scene.add(mug);
+const handle=new THREE.Mesh(new THREE.TorusGeometry(.045,.012,8,18),ceramic);handle.position.set(.36,.62,-.05);scene.add(handle);
+// Decorative framed art on the right wall, above the sofa.
+addBox(.045,.92,.68,dark,2.205,2.25,-1.55,false,false);
+addBox(.035,.78,.54,mat(0xf2c078),2.175,2.25,-1.55,false,false);
+addBox(.025,.16,.48,mat(0x267f83),2.15,2.12,-1.55,false,false);
+const artSun=new THREE.Mesh(new THREE.SphereGeometry(.13,20,14),new THREE.MeshBasicMaterial({color:0xffd16c}));artSun.position.set(2.125,2.42,-1.55);scene.add(artSun);
+// A few glowing firefly-like dust motes add depth without heavy particle effects.
+const moteMat=new THREE.MeshBasicMaterial({color:0xffd99a});
+for(const [x,y,z] of [[-.65,1.55,-2.2],[.55,1.15,-2.65],[1.85,1.65,-2.9],[-1.65,2.2,-1.4],[.95,2.5,-3.1]]){const mote=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),moteMat);mote.position.set(x,y,z);scene.add(mote)}
+
 // Subtle floorboard lines add scale and depth.
 const lineMat=new THREE.LineBasicMaterial({color:0x66869a,transparent:true,opacity:.18});
 for(let x=-2;x<=2.01;x+=.5){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,.006,2.0),new THREE.Vector3(x,.006,-4.0)]);scene.add(new THREE.Line(g,lineMat))}
