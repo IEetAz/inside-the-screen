@@ -52,7 +52,7 @@ windowGlow.position.set(0,2.1,-3.25);
 scene.add(windowGlow);
 
 const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
-const wall=mat(0x203b55),side=mat(0x172c43),floorMat=mat(0x26394a),ceilingMat=mat(0x14283d),trim=mat(0x38536a),dark=mat(0x172338),gold=mat(0xffdca0,.45),glass=new THREE.MeshStandardMaterial({color:0xf0a28b,emissive:0x9d514c,emissiveIntensity:.42,roughness:.3});
+const wall=mat(0xb78d72),side=mat(0x78917b),floorMat=mat(0x55443b),ceilingMat=mat(0xe5d5b9),trim=mat(0xe9d4ad),dark=mat(0x49352f),gold=mat(0xffdca0,.45),glass=new THREE.MeshStandardMaterial({color:0xf0a28b,emissive:0x9d514c,emissiveIntensity:.42,roughness:.3});
 function addBox(w,h,d,material,x,y,z,cast=true,receive=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=receive;scene.add(m);return m}
 
 // Interior shell: the front is deliberately open, like looking through a window.
@@ -61,6 +61,36 @@ addBox(4.6,.12,6.2,ceilingMat,0,3.15,-1.0,false,true);
 addBox(.14,3.2,6.2,side,-2.3,1.52,-1.0,false,true);
 addBox(.14,3.2,6.2,side,2.3,1.52,-1.0,false,true);
 addBox(4.6,3.2,.14,wall,0,1.52,-4.1,false,true);
+
+// Architectural wall treatment: warm sage/clay palette, wainscoting and raised moulding.
+const panel=mat(0x92735f),panelInset=mat(0xc49a7b),wallAccent=mat(0x557467),brass=mat(0xc89b58,.38,.42);
+// Back wall lower dado rail and skirting.
+addBox(4.48,.10,.055,trim,0,.78,-4.005,false,false);
+addBox(4.48,.13,.07,panel,0,.13,-4.005,false,false);
+addBox(4.48,.045,.06,trim,0,.23,-4.0,false,false);
+// Framed lower wall panels, placed either side of the window.
+for(const cx of [-1.62,-.92,.92,1.62]){
+ addBox(.48,.43,.035,panel,cx,.49,-4.005,false,false);
+ addBox(.40,.34,.025,panelInset,cx,.49,-3.982,false,false);
+ addBox(.025,.36,.025,trim,cx-.22,.49,-3.96,false,false);
+ addBox(.025,.36,.025,trim,cx+.22,.49,-3.96,false,false);
+}
+// Fine picture rail and small brass accents on the back wall.
+addBox(4.48,.045,.055,trim,0,2.94,-4.005,false,false);
+for(const x of [-2.05,-1.18,1.18,2.05]){
+ const accent=new THREE.Mesh(new THREE.SphereGeometry(.035,12,8),brass);accent.position.set(x,2.82,-3.98);scene.add(accent);
+}
+// Side-wall wainscoting: horizontal rails and inset vertical panels.
+for(const sx of [-1,1]){
+ const x=sx*2.205;
+ addBox(.045,.10,6.0,trim,x,.78,-1.0,false,false);
+ addBox(.055,.13,6.0,panel,x,.13,-1.0,false,false);
+ addBox(.04,.045,6.0,trim,x,.23,-1.0,false,false);
+ for(const z of [-3.45,-2.35,-1.25,-.15,.95]){
+  addBox(.035,.43,.78,panel,x,.49,z,false,false);
+  addBox(.025,.34,.68,panelInset,x-sx*.022,.49,z,false,false);
+ }
+}
 
 // Back-wall window, with frame, glowing panes and mullions.
 addBox(1.72,1.48,.10,dark,0,2.03,-3.99,false,false);
