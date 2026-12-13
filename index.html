@@ -100,7 +100,7 @@ function onOrientation(e){
  if(baseBeta===null){baseBeta=e.beta;baseGamma=e.gamma}
  // Treat the device's tilt as a virtual sideways/up-down movement of the observer.
  targetX=clamp((e.gamma-baseGamma)*.060,-1.25,1.25);
- targetY=clamp((e.beta-baseBeta)*.050,-.82,.82);
+ targetY=clamp((e.beta-baseBeta)*-.050,-.82,.82);
  status.textContent='3D VIEW: MOTION ACTIVE';
  hint.textContent='Move your phone gently. The room stays still while your viewpoint shifts.';
 }
