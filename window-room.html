@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Window room</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#111;overscroll-behavior:none}
+  body{font:15px/1.45 system-ui,sans-serif;color:#f4efe6;-webkit-user-select:none;user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(10,10,14,.55)}
+  .card{max-width:320px;text-align:center;background:rgba(20,20,26,.92);border-radius:18px;padding:24px}
+  .card h1{font-size:21px;margin-bottom:8px}
+  button{font:inherit;color:inherit;border:0;border-radius:999px;padding:10px 18px;background:#34343f;cursor:pointer}
+  #go{margin-top:16px;background:#e8a23d;color:#1b1206;font-weight:600}
+  #bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:rgba(20,20,26,.82);border-radius:16px;padding:12px;display:grid;gap:8px;transition:opacity .4s;max-width:420px;margin:auto}
+  #bar.off{opacity:0;pointer-events:none}
+  label{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:8px}
+  input{width:100%;accent-color:#e8a23d}
+  .row{display:flex;gap:8px;justify-content:center}
+  #msg{font-size:13px;text-align:center;opacity:.85}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="start"><div class="card">
+  <h1>Window room</h1>
+  <p>Hold your phone upright in front of your face, then press Start. Tilt it to look around. Closing one eye makes the depth much stronger.</p>
+  <button id="go">Start</button>
+</div></div>
+
+<div id="bar" hidden>
+  <div id="msg" hidden></div>
+  <label>Tilt effect <input id="gain" type="range" min="0.5" max="2.5" step="0.1" value="1.3"></label>
+  <label>Room depth <input id="depth" type="range" min="1.5" max="6" step="0.1" value="3"></label>
+  <div class="row"><button id="center">Recenter</button><button id="full">Full screen</button></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const gl = canvas.getContext('webgl', {antialias:true});
+if (!gl) document.body.innerHTML = '<p style="padding:24px">This browser could not start WebGL.</p>';
+
+/* Units: the short side of the screen is 2 units. The screen is the plane z=0,
+   the room goes back to z=-depth, and the eye sits at z>0. */
+const VS = `
+attribute vec3 p, n, col; attribute float mat;
+uniform vec3 eye; uniform vec2 ext;
+varying vec3 P, N, C; varying float M;
+void main(){
+  P=p; N=n; C=col; M=mat;
+  float w = eye.z - p.z;               // off-axis ("window") projection
+  float nr = 0.2, fr = 60.0;
+  gl_Position = vec4((p.x*eye.z - eye.x*p.z)/ext.x,
+                     (p.y*eye.z - eye.y*p.z)/ext.y,
+                     ((fr+nr)*w - 2.0*fr*nr)/(fr-nr), w);
+}`;
+const FS = `
+precision highp float;
+varying vec3 P, N, C; varying float M;
+uniform vec3 lamp, eye; uniform vec2 ext; uniform float depth;
+uniform vec4 blob[4];
+float line(float v,float w){ return 1.0-smoothstep(0.0,w,abs(fract(v)-0.5)*2.0-(1.0-w*2.0)); }
+void main(){
+  vec3 c = C, n = normalize(N);
+  float m = floor(M+0.5);
+  if(m==1.0){                                   // plank floor
+    float plank = floor(P.x*3.2);
+    float len = P.z*0.8 + fract(sin(plank*12.9)*437.5);
+    c *= 0.82 + 0.3*fract(sin(plank*78.2+floor(len)*31.7)*4375.5);
+    float seam = max(step(0.96,fract(P.x*3.2)), step(0.985,fract(len)));
+    c *= 1.0 - 0.4*seam;
+  }
+  if(m==2.0){                                   // papered wall with wainscot
+    float u = abs(n.x)>0.5 ? P.z : P.x;
+    float h = P.y + ext.y;
+    float rail = ext.y*0.55;
+    if(h<rail){ c = vec3(0.16,0.27,0.30); c *= 1.0-0.25*step(0.93,fract(u*2.0)); }
+    else c *= 0.93 + 0.07*step(0.5,fract(u*3.0));
+    if(abs(h-rail)<0.04) c = vec3(0.82,0.76,0.64);
+  }
+  vec3 L = lamp - P; float d = length(L); L/=d;
+  float diff = max(dot(n,L),0.0);
+  float light = 0.34 + 0.95*diff/(1.0+0.09*d*d);
+  if(m>=1.0 && m<=3.0){                         // soft darkening in room corners
+    float ax = ext.x-abs(P.x), ay = ext.y-abs(P.y), az = P.z+depth;
+    float ao = 1.0;
+    if(abs(n.x)<0.5) ao *= 0.62+0.38*smoothstep(0.0,0.55,ax);
+    if(abs(n.y)<0.5) ao *= 0.62+0.38*smoothstep(0.0,0.55,ay);
+    if(abs(n.z)<0.5) ao *= 0.62+0.38*smoothstep(0.0,0.55,az);
+    light *= ao;
+  }
+  if(m==1.0) for(int i=0;i<4;i++){              // contact shadows on the floor
+    vec2 q = (P.xz-blob[i].xy)/max(blob[i].zw,vec2(0.001));
+    light *= 1.0-0.5*(1.0-smoothstep(0.3,1.3,length(q)));
+  }
+  vec3 col = c*light*vec3(1.08,1.0,0.88);
+  if(m==4.0) col = C;                           // glowing things
+  if(m==5.0){ vec3 r = reflect(-L,n); col += pow(max(dot(r,normalize(eye-P)),0.0),28.0)*0.7; }
+  gl_FragColor = vec4(col,1.0);
+}`;
+
+function shader(type, src){
+  const s = gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER,VS));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER,FS));
+gl.linkProgram(prog); gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+[['p',3,0],['n',3,3],['col',3,6],['mat',1,9]].forEach(([name,size,off])=>{
+  const a = gl.getAttribLocation(prog,name);
+  gl.enableVertexAttribArray(a);
+  gl.vertexAttribPointer(a,size,gl.FLOAT,false,40,off*4);
+});
+const U = {}; ['eye','ext','lamp','depth','blob'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+gl.enable(gl.DEPTH_TEST);
+
+/* ---------- geometry ---------- */
+let V = [], count = 0;
+const hex = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+const vert = (p,n,c,m) => V.push(...p,...n,...c,m);
+function quad(a,b,c,d,n,col,m=0){ const k=hex(col); [a,b,c,a,c,d].forEach(p=>vert(p,n,k,m)); }
+function box(x0,y0,z0,x1,y1,z1,col,m=0){
+  quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1],col,m);
+  quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1],col,m);
+  quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0],col,m);
+  quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0],col,m);
+  quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0],col,m);
+  quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0],col,m);
+}
+/* surface of revolution: list of [radius, height] from bottom to top */
+function lathe(cx,cy,cz,profile,col,m=0,seg=28){
+  const k=hex(col);
+  for(let i=0;i<profile.length-1;i++){
+    const [r0,h0]=profile[i], [r1,h1]=profile[i+1];
+    const l=Math.hypot(h1-h0,r1-r0)||1, nr=(h1-h0)/l, ny=-(r1-r0)/l;
+    for(let j=0;j<seg;j++){
+      const a=j/seg*2*Math.PI, b=(j+1)/seg*2*Math.PI;
+      const P=(r,h,t)=>[cx+r*Math.cos(t), cy+h, cz+r*Math.sin(t)];
+      const N=t=>[nr*Math.cos(t), ny, nr*Math.sin(t)];
+      [[r0,h0,a],[r0,h0,b],[r1,h1,b],[r0,h0,a],[r1,h1,b],[r1,h1,a]]
+        .forEach(([r,h,t])=>vert(P(r,h,t),N(t),k,m));
+    }
+  }
+}
+const ball = (x,y,z,r,col,m=5) => lathe(x,y,z,
+  Array.from({length:17},(_,i)=>{const a=-Math.PI/2+i/16*Math.PI;return [r*Math.cos(a), r*Math.sin(a)];}),col,m);
+
+let hw=1, hh=2, depth=3, lampPos=[0,0,0], blobs=new Float32Array(16);
+function build(){
+  V=[];
+  const x=hw, y=hh, d=depth, s=Math.min(hw,1.6);   // s scales the furniture
+  // shell
+  quad([-x,-y,0],[x,-y,0],[x,-y,-d],[-x,-y,-d],[0,1,0],'#a8713f',1);
+  quad([-x,y,-d],[x,y,-d],[x,y,0],[-x,y,0],[0,-1,0],'#d9d2c3',3);
+  quad([-x,-y,-d],[x,-y,-d],[x,y,-d],[-x,y,-d],[0,0,1],'#c4654a',2);
+  quad([-x,-y,0],[-x,-y,-d],[-x,y,-d],[-x,y,0],[1,0,0],'#d8b98a',2);
+  quad([x,-y,-d],[x,-y,0],[x,y,0],[x,y,-d],[-1,0,0],'#d8b98a',2);
+
+  // window on the right wall
+  const wy0=-y*.05, wy1=y*.5, wz0=-d*.72, wz1=-d*.28, fx=x-.01;
+  quad([fx,wy0,wz0],[fx,wy0,wz1],[fx,wy1,wz1],[fx,wy1,wz0],[-1,0,0],'#a9d8f0',4);
+  const t=.035, bar=(a,b,c,e)=>box(x-.07,a,c,x,b,e,'#f1eadb');
+  bar(wy0-t,wy0+t,wz0-t,wz1+t); bar(wy1-t,wy1+t,wz0-t,wz1+t);
+  [wz0,(wz0+wz1)/2,wz1].forEach(z=>bar(wy0,wy1,z-t,z+t));
+  bar((wy0+wy1)/2-t,(wy0+wy1)/2+t,wz0,wz1);
+
+  // framed picture on the back wall: sunset over hills
+  const pw=s*.6, py=y*.22, ph=s*.45, z=-d;
+  box(-pw-.07,py-ph-.07,z,pw+.07,py+ph+.07,z+.06,'#3a2618');
+  const flat=(pts,col,dz)=>{const k=hex(col);pts.forEach(p=>vert([p[0],p[1],z+dz],[0,0,1],k,4));};
+  flat([[-pw,py-ph],[pw,py-ph],[pw,py+ph],[-pw,py-ph],[pw,py+ph],[-pw,py+ph]],'#f3b366',.065);
+  for(let i=0;i<24;i++){const a=i/24*2*Math.PI,b=(i+1)/24*2*Math.PI,r=ph*.34,cx=pw*.25,cy=py+ph*.2;
+    flat([[cx,cy],[cx+r*Math.cos(a),cy+r*Math.sin(a)],[cx+r*Math.cos(b),cy+r*Math.sin(b)]],'#fff1c4',.067);}
+  flat([[-pw,py-ph],[pw*.4,py-ph],[-pw*.35,py+ph*.15]],'#6b4a6e',.069);
+  flat([[-pw*.45,py-ph],[pw,py-ph],[pw*.45,py]],'#3f3354',.071);
+
+  // shelves with books on the left wall
+  [y*.12, y*.45].forEach((sy,row)=>{
+    box(-x,sy-.04,-d*.8,-x+.34,sy,-d*.3,'#6e4526');
+    let bz=-d*.78, i=row*3;
+    const cols=['#b8453a','#2f6f73','#d9a441','#46528a','#7a8f4a','#e6ddc8'];
+    while(bz<-d*.45){
+      const th=.07+(i*37%5)*.012, ht=.28+(i*53%7)*.03;
+      box(-x+.02,sy,bz,-x+.27,sy+ht,bz+th,cols[i%6]); bz+=th+.008; i++;
+    }
+    ball(-x+.17,sy+.11,-d*.36,.11,row?'#d9a441':'#2f6f73');
+  });
+
+  // rug, table and things on it
+  const tz=-d*.58, fl=-y;
+  lathe(0,fl+.004,tz,[[s*.85,0],[0,.002]],'#8e2f3c',0,40);
+  lathe(0,fl+.008,tz,[[s*.66,0],[0,.002]],'#e0c38c',0,40);
+  const th=Math.min(y*.42,.95);
+  lathe(0,fl,tz,[[s*.27,0],[s*.25,.05],[.06,.1],[.05,th-.07],[.14,th-.05]],'#4d2f1b');
+  lathe(0,fl+th-.05,tz,[[0,0],[s*.52,0],[s*.52,.06],[0,.061]],'#7b4a28');
+  const top=fl+th+.01;
+  lathe(-s*.2,top,tz,[[.06,0],[.13,.1],[.11,.2],[.05,.28],[.07,.33]],'#2b7a8c',5);
+  [[0,.55,0],[.07,.48,.04],[-.08,.46,-.03]].forEach(([a,b,c],i)=>{
+    box(-s*.2+a*.5-.006,top+.3,tz+c*.5-.006,-s*.2+a*.5+.006,top+b,tz+c*.5+.006,'#4f7a3a');
+    ball(-s*.2+a,top+b,tz+c,.06,['#f2c14e','#e8697d','#f4efe6'][i],0);
+  });
+  ball(s*.2,top+.13,tz+.1,.13,'#d9412f');
+
+  // potted plant, back right corner
+  const px=x-.34, pz=-d+.36;
+  lathe(px,fl,pz,[[.15,0],[.23,.38],[.25,.4],[0,.39]],'#b4613a');
+  [[0,.62,0,.24],[-.14,.86,.05,.18],[.11,1.02,-.02,.17],[-.02,1.2,.02,.12]]
+    .forEach(([a,b,c,r])=>ball(px+a,fl+b,pz+c,r,'#3f7d46',0));
+
+  // toy blocks near the front left, and a ball near the front right
+  box(-x+.16,fl,-d*.24,-x+.5,fl+.34,-d*.24+.34,'#3b6fb0');
+  box(-x+.22,fl+.34,-d*.24+.05,-x+.44,fl+.56,-d*.24+.27,'#e8a23d');
+  ball(x-.34,fl+.2,-d*.2,.2,'#e8a23d');
+
+  // hanging lamp
+  const ly=y*.62, lz=-d*.45;
+  box(-.008,ly+.2,lz-.008,.008,y,lz+.008,'#222228');
+  lathe(0,ly,lz,[[s*.3,0],[s*.24,.11],[.07,.22],[0,.23]],'#2f5d50',5);
+  ball(0,ly,lz,.09,'#fff3cf',4);
+  lampPos=[0,ly-.12,lz];
+
+  blobs.set([0,tz,s*.5,s*.5,  px,pz,.32,.32,  -x+.33,-d*.24+.17,.3,.3,  x-.34,-d*.2,.24,.24]);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(V),gl.STATIC_DRAW);
+  count=V.length/10;
+}
+
+function resize(){
+  const w=canvas.clientWidth, h=canvas.clientHeight, r=Math.min(devicePixelRatio||1,2);
+  canvas.width=w*r; canvas.height=h*r; gl.viewport(0,0,canvas.width,canvas.height);
+  const short=Math.min(w,h); hw=w/short; hh=h/short;
+  build();
+}
+addEventListener('resize',resize);
+
+/* ---------- tilt ---------- */
+let now=null, ref=null;                  // rotation matrices, device -> world
+let drag={x:0,y:0}, target={x:0,y:0}, cur={x:0,y:0};
+
+function matrix(a,b,g){
+  const k=Math.PI/180;
+  const cZ=Math.cos(a*k), sZ=Math.sin(a*k), cX=Math.cos(b*k), sX=Math.sin(b*k), cY=Math.cos(g*k), sY=Math.sin(g*k);
+  return [cZ*cY-sZ*sX*sY, -cX*sZ, cY*sZ*sX+cZ*sY,
+          cY*sZ+cZ*sX*sY,  cZ*cX, sZ*sY-cZ*cY*sX,
+          -cX*sY,          sX,    cX*cY];
+}
+function onTilt(e){
+  if(e.beta===null || e.gamma===null) return;
+  now=matrix(e.alpha||0, e.beta, e.gamma);
+  if(!ref) ref=now;
+}
+/* Where is the viewer, seen from the phone? Assume they haven't moved
+   since the last recenter, when they were straight ahead. */
+function tiltAngles(){
+  const v=[ref[2],ref[5],ref[8]];
+  const ex=now[0]*v[0]+now[3]*v[1]+now[6]*v[2];
+  const ey=now[1]*v[0]+now[4]*v[1]+now[7]*v[2];
+  const ez=now[2]*v[0]+now[5]*v[1]+now[8]*v[2];
+  const a=((screen.orientation&&screen.orientation.angle) ?? window.orientation ?? 0)*Math.PI/180;
+  const sx=ex*Math.cos(a)-ey*Math.sin(a), sy=ex*Math.sin(a)+ey*Math.cos(a);
+  return {x:Math.atan2(sx,Math.max(ez,.05)), y:Math.atan2(sy,Math.max(ez,.05))};
+}
+const recenter=()=>{ ref=now; drag={x:0,y:0}; };
+addEventListener('orientationchange',()=>setTimeout(()=>{recenter();resize();},300));
+
+/* drag or mouse, for computers and as a backup */
+let held=null;
+canvas.addEventListener('pointerdown',e=>{held={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{
+  if(held){
+    const dx=e.clientX-held.x, dy=e.clientY-held.y;
+    if(Math.hypot(dx,dy)>4) held.moved=true;
+    if(held.moved){ drag.x-=dx*.004; drag.y+=dy*.004; held.x=e.clientX; held.y=e.clientY; }
+  } else if(e.pointerType==='mouse' && !now){
+    drag.x=(e.clientX/innerWidth-.5)*1.1; drag.y=-(e.clientY/innerHeight-.5)*1.1;
+  }
+});
+canvas.addEventListener('pointerup',()=>{
+  if(held && !held.moved) $('bar').classList.toggle('off');
+  held=null;
+});
+canvas.addEventListener('pointercancel',()=>held=null);
+
+function frame(){
+  const gain=+$('gain').value;
+  let x=drag.x, y=drag.y;
+  if(now){ const t=tiltAngles(); x+=t.x*gain; y+=t.y*gain; }
+  const clamp=v=>Math.max(-.9,Math.min(.9,v));
+  target={x:clamp(x), y:clamp(y)};
+  cur.x+=(target.x-cur.x)*.25; cur.y+=(target.y-cur.y)*.25;   // smooth sensor jitter
+
+  const dist=4*Math.max(hw,hh);                               // eye-to-screen distance
+  const tx=Math.tan(cur.x), ty=Math.tan(cur.y), l=Math.hypot(tx,ty,1);
+  gl.uniform3f(U.eye, dist*tx/l, dist*ty/l, dist/l);
+  gl.uniform2f(U.ext,hw,hh);
+  gl.uniform3fv(U.lamp,lampPos);
+  gl.uniform1f(U.depth,depth);
+  gl.uniform4fv(U.blob,blobs);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.drawArrays(gl.TRIANGLES,0,count);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- start ---------- */
+function say(text){ $('msg').textContent=text; $('msg').hidden=!text; }
+async function goFull(){
+  const el=document.documentElement;
+  try{ await (el.requestFullscreen||el.webkitRequestFullscreen).call(el); }
+  catch(e){ say('For full screen on iPhone: Share, then Add to Home Screen.'); }
+}
+async function keepAwake(){ try{ await navigator.wakeLock.request('screen'); }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) keepAwake(); });
+
+$('go').onclick=async()=>{
+  let allowed=true;
+  if(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission==='function'){
+    try{ allowed = (await DeviceOrientationEvent.requestPermission())==='granted'; }catch(e){ allowed=false; }
+  }
+  addEventListener('deviceorientation',onTilt);   // harmless if access was refused
+  $('start').hidden=true; $('bar').hidden=false; keepAwake();
+  setTimeout(()=>{
+    if(now){ recenter(); setTimeout(()=>$('bar').classList.add('off'),3500); }
+    else say(!allowed ? 'Motion access was denied. Close this tab, reopen and tap Allow. Dragging works meanwhile.'
+      : !window.isSecureContext ? 'Tilt needs an https:// address. Drag to look around for now.'
+      : 'No tilt data from this device. Drag to look around.');
+  },900);
+};
+$('center').onclick=recenter;
+$('full').onclick=goFull;
+$('depth').oninput=e=>{ depth=+e.target.value; build(); };
+
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
